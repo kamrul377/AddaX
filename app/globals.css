@@ -1,0 +1,15 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+body { @apply bg-night text-white antialiased; font-family: "Inter Variable", system-ui, sans-serif; }
+:focus-visible { @apply outline outline-2 outline-offset-2 outline-blue; }
+.btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 font-medium transition active:scale-95 disabled:opacity-40; }
+.primary { @apply bg-violet hover:brightness-110; }
+.quiet { @apply bg-panel hover:bg-white/10; }
+.orb { @apply block rounded-full mix-blend-screen; }
+.seek-a { animation: seek 1.6s ease-in-out infinite alternate; }
+.seek-b { animation: seek 1.6s ease-in-out infinite alternate-reverse; }
+@keyframes seek { from { transform: translateX(-28px); } to { transform: translateX(28px); } }
+@media (prefers-reduced-motion: reduce) { .seek-a, .seek-b { animation: none; } }
