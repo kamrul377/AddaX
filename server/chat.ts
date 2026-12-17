@@ -65,6 +65,7 @@ export function handleConnection(ws: Conn, ip: string) {
     const reply = (ok: boolean, error?: string) => push(id, "ack", { ok, error }, n);
 
     if (m.e === "ack") return pending.get(`${id}:${n}`)?.(true);
+    if (m.e === "ping") return reply(true); // keep-alive, resets the watchdog
     if (m.e === "leave") { dequeue(id); endChat(id); return; }
     if (m.e === "typing" || m.e === "seen") {
       const peer = peerOf(id);

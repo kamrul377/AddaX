@@ -146,10 +146,20 @@ export function useChat() {
       ]);
     });
 
+    // NEW: connect as soon as the page loads, so the landing page gets the live online count.
+    // (If createSocket() already auto-connects, delete this line.)
+    if (!socket.connected) socket.connect();
+
+    // NEW: keep-alive. The server closes connections that stay silent for 90s.
+    const heartbeat = setInterval(() => {
+      if (socket.connected) void socket.emit("ping").catch(() => {});
+    }, 30_000);
+
     const offline = () => socket.reset();
     window.addEventListener("offline", offline);
 
     return () => {
+      clearInterval(heartbeat); // NEW
       window.removeEventListener("offline", offline);
       socket.disconnect();
     };

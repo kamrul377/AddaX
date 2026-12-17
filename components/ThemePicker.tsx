@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { Check, Palette } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
 
 const KEY = "addax-theme";
 
@@ -13,20 +13,38 @@ const THEMES = [
   { id: "graphite", name: "Graphite", from: "#52525b", to: "#71717a", bg: "#0a0a0b" },
 ];
 
+const gradient = (t: { from: string; to: string }) => `linear-gradient(135deg, ${t.from}, ${t.to})`;
+
 export default function ThemePicker() {
-  const [theme, setThemeState] = useState("midnight");
+  const [theme, setTheme] = useState("midnight");
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
 
   // Pick up the theme already applied by the inline script in layout.tsx
   useEffect(() => {
     const t = document.documentElement.dataset.theme;
-    if (t && THEMES.some((x) => x.id === t)) setThemeState(t);
+    if (t && THEMES.some((x) => x.id === t)) setTheme(t);
   }, []);
+
+  // Close on outside click or Escape
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
 
   const pick = (id: string) => {
     const t = THEMES.find((x) => x.id === id);
     if (!t) return;
-    setThemeState(id);
+    setTheme(id);
     document.documentElement.dataset.theme = id;
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t.bg);
     try {
@@ -35,42 +53,53 @@ export default function ThemePicker() {
     setOpen(false);
   };
 
+  const current = THEMES.find((t) => t.id === theme) ?? THEMES[0];
+
   return (
-    <div className="relative">
+    <div ref={box} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        aria-label="Change theme"
+        aria-haspopup="menu"
         aria-expanded={open}
-        title="Change theme"
-        className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/5 text-mist hover:text-white"
+        aria-label="Change theme"
+        className="flex h-9 items-center gap-1.5 rounded-full border border-white/10 bg-white/5 pl-1.5 pr-2 text-xs text-mist hover:text-white"
       >
-        <Palette size={16} />
+        <span className="h-5 w-5 rounded-full border border-white/20" style={{ background: gradient(current) }} />
+        <span className="hidden sm:inline">{current.name}</span>
+        <ChevronDown size={14} className={open ? "rotate-180" : ""} />
       </button>
 
       {open && (
-        <>
-          {/* click outside to close */}
-          <button aria-hidden tabIndex={-1} className="fixed inset-0 z-40 cursor-default" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full z-50 mt-2 w-48 rounded-2xl border border-white/10 bg-panel p-1.5 shadow-xl">
-            <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-widest text-mist">Theme</p>
-            {THEMES.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => pick(t.id)}
-                className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm hover:bg-white/10 ${
-                  theme === t.id ? "bg-white/10" : ""
-                }`}
-              >
-                <span
-                  className="h-5 w-5 shrink-0 rounded-full border border-white/20"
-                  style={{ background: `linear-gradient(135deg, ${t.from}, ${t.to})` }}
-                />
-                <span className="flex-1">{t.name}</span>
-                {theme === t.id && <Check size={14} className="text-emerald-400" />}
-              </button>
-            ))}
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-50 mt-2 w-60 rounded-2xl border border-white/10 bg-panel p-3 shadow-2xl"
+        >
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-mist">Theme</p>
+          <div className="grid grid-cols-3 gap-1.5">
+            {THEMES.map((t) => {
+              const active = t.id === theme;
+              return (
+                <button
+                  key={t.id}
+                  role="menuitemradio"
+                  aria-checked={active}
+                  onClick={() => pick(t.id)}
+                  className={`flex flex-col items-center gap-1.5 rounded-xl border p-2 text-[11px] ${
+                    active ? "border-white/30 bg-white/10" : "border-transparent hover:bg-white/5"
+                  }`}
+                >
+                  <span
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white"
+                    style={{ background: gradient(t) }}
+                  >
+                    {active && <Check size={16} />}
+                  </span>
+                  {t.name}
+                </button>
+              );
+            })}
           </div>
-        </>
+        </div>
       )}
     </div>
   );
