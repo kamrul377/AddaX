@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createSocket, type ChatSocket } from "./socket";
-import type { Message, Status } from "./types";
+import type { Message, ReplyRef, Status } from "./types";
 
 // crypto.randomUUID needs HTTPS; getRandomValues also works when testing over a LAN.
 const newId = () =>
@@ -15,14 +15,20 @@ const toBase64 = (blob: Blob) =>
     reader.readAsDataURL(blob);
   });
 
+// The sender's "mine" is the opposite from the receiver's point of view.
+const flip = (r?: ReplyRef): ReplyRef | undefined => (r ? { ...r, mine: !r.mine } : undefined);
+
 export function useChat() {
   const socketRef = useRef<ChatSocket | null>(null);
   const statusRef = useRef<Status>("idle");
   const resume = useRef(false); // search again after reconnecting
   const [status, setStatusState] = useState<Status>("idle");
   const [messages, setMessages] = useState<Message[]>([]);
+  const messagesRef = useRef<Message[]>([]);
+  messagesRef.current = messages;
   const [notice, setNotice] = useState("");
   const [typing, setTyping] = useState(false);
+  const [online, setOnline] = useState(0);
   const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const reported = useRef(new Set<string>()); // messages already marked as seen
 
@@ -74,6 +80,10 @@ export function useChat() {
       setStatus("error");
     });
 
+    socket.on("online", (count: number) => {
+      if (typeof count === "number") setOnline(count);
+    });
+
     socket.on("matched", () => {
       if (statusRef.current !== "searching") return;
       resume.current = false;
@@ -97,11 +107,22 @@ export function useChat() {
       setMessages((l) => l.map((x) => (x.id === id && x.mine ? { ...x, seen: true } : x)));
     });
 
+    // NEW: the stranger reacted to a message
+    socket.on("react", (d: { id: string; emoji: string | null }) => {
+      if (!d || typeof d.id !== "string") return;
+      setMessages((l) =>
+        l.map((x) => (x.id === d.id ? { ...x, reactions: { ...x.reactions, theirs: d.emoji ?? undefined } } : x)),
+      );
+    });
+
     socket.on("text", (m, ack) => {
       ack?.();
       setTyping(false);
       if (statusRef.current === "connected") {
-        setMessages((l) => [...l, { id: m.id, at: m.at, mine: false, kind: "text", text: m.text }]);
+        setMessages((l) => [
+          ...l,
+          { id: m.id, at: m.at, mine: false, kind: "text", text: m.text, replyTo: flip(m.replyTo) },
+        ]);
       }
     });
 
@@ -111,7 +132,16 @@ export function useChat() {
       const blob = new Blob([Uint8Array.from(atob(m.data), (c) => c.charCodeAt(0))], { type: m.mime });
       setMessages((l) => [
         ...l,
-        { id: m.id, at: m.at, mine: false, kind: "voice", blob, url: URL.createObjectURL(blob), duration: m.duration },
+        {
+          id: m.id,
+          at: m.at,
+          mine: false,
+          kind: "voice",
+          blob,
+          url: URL.createObjectURL(blob),
+          duration: m.duration,
+          replyTo: flip(m.replyTo),
+        },
       ]);
     });
 
@@ -172,8 +202,8 @@ export function useChat() {
       if (!socket?.connected) throw new Error();
       const payload =
         m.kind === "text"
-          ? { id: m.id, text: m.text }
-          : { id: m.id, data: await toBase64(m.blob), mime: m.blob.type, duration: m.duration };
+          ? { id: m.id, text: m.text, replyTo: m.replyTo }
+          : { id: m.id, data: await toBase64(m.blob), mime: m.blob.type, duration: m.duration, replyTo: m.replyTo };
       const r = await socket.emit(m.kind, payload);
       update(r.ok ? { delivery: "delivered" } : { delivery: "failed", error: r.error });
     } catch {
@@ -186,12 +216,40 @@ export function useChat() {
     void deliver(m);
   };
 
-  const sendText = (text: string) => push({ id: newId(), mine: true, at: Date.now(), kind: "text", text });
+  const sendText = (text: string, replyTo?: ReplyRef) =>
+    push({ id: newId(), mine: true, at: Date.now(), kind: "text", text, replyTo });
 
-  const sendVoice = (blob: Blob, duration: number) =>
-    push({ id: newId(), mine: true, at: Date.now(), kind: "voice", blob, url: URL.createObjectURL(blob), duration });
+  const sendVoice = (blob: Blob, duration: number, replyTo?: ReplyRef) =>
+    push({ id: newId(), mine: true, at: Date.now(), kind: "voice", blob, url: URL.createObjectURL(blob), duration, replyTo });
 
   const sendTyping = (on: boolean) => void socketRef.current?.emit("typing", on);
 
-  return { status, messages, notice, typing, sendTyping, start, exit, sendText, sendVoice, retry: deliver };
+  // NEW: react to a message. Passing the same emoji again (or null) removes the reaction.
+  const react = useCallback((id: string, emoji: string | null) => {
+    const prev = messagesRef.current.find((x) => x.id === id)?.reactions?.mine;
+    const next = emoji === prev ? undefined : emoji ?? undefined;
+    const set = (v?: string) =>
+      setMessages((l) => l.map((x) => (x.id === id ? { ...x, reactions: { ...x.reactions, mine: v } } : x)));
+
+    set(next);
+    void socketRef.current
+      ?.emit("react", { id, emoji: next ?? null })
+      .then((r) => !r.ok && set(prev))
+      .catch(() => set(prev));
+  }, []);
+
+  return {
+    status,
+    messages,
+    notice,
+    typing,
+    online,
+    sendTyping,
+    start,
+    exit,
+    sendText,
+    sendVoice,
+    react,
+    retry: deliver,
+  };
 }

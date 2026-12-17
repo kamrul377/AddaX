@@ -14,7 +14,15 @@ const clients = new Map<string, Conn>();
 const perIp = new Map<string, number>();
 const pending = new Map<string, (ok: boolean) => void>(); // delivery receipts
 
+// Allowed reactions (anything else is rejected)
+const REACTIONS = ["❤️", "😂", "👍", "😮", "😢", "🔥"];
+
 const push = (id: string, e: string, d?: unknown, n?: string) => clients.get(id)?.send(JSON.stringify({ e, d, n }));
+
+function broadcastOnline() {
+  const msg = JSON.stringify({ e: "online", d: clients.size });
+  clients.forEach((c) => c.send(msg));
+}
 
 function endChat(id: string) {
   const peer = destroyRoom(id);
@@ -35,7 +43,14 @@ export function handleConnection(ws: Conn, ip: string) {
   perIp.set(ip, (perIp.get(ip) ?? 0) + 1);
   const id = crypto.randomUUID();
   clients.set(id, ws);
-  const limits = { find: limiter(10, 20_000), text: limiter(10, 5_000), voice: limiter(5, 30_000), any: limiter(150, 10_000) };
+  broadcastOnline();
+  const limits = {
+    find: limiter(10, 20_000),
+    text: limiter(10, 5_000),
+    voice: limiter(5, 30_000),
+    react: limiter(30, 10_000), // NEW
+    any: limiter(150, 10_000),
+  };
   let seenAt = Date.now();
   const watchdog = setInterval(() => Date.now() - seenAt > 90_000 && ws.close(), 30_000);
 
@@ -57,6 +72,19 @@ export function handleConnection(ws: Conn, ip: string) {
       if (peer && (m.e === "typing" || getRoom(id)?.seen.has(m.d))) push(peer, m.e, m.e === "typing" ? m.d === true : m.d);
       return reply(true);
     }
+
+    // NEW: emoji reaction. d = { id: messageId, emoji: string | null } (null removes it)
+    if (m.e === "react") {
+      if (!limits.react()) return reply(false, "Slow down a little.");
+      const peer = peerOf(id);
+      const mid = m.d?.id;
+      const emoji = m.d?.emoji;
+      if (!peer || typeof mid !== "string" || !getRoom(id)?.seen.has(mid)) return reply(false, "Can't react to this message.");
+      if (emoji !== null && !REACTIONS.includes(emoji)) return reply(false, "Invalid reaction.");
+      push(peer, "react", { id: mid, emoji });
+      return reply(true);
+    }
+
     if (m.e === "find") {
       if (!limits.find()) return reply(false, "Too many searches. Wait a few seconds.");
       endChat(id); // "find" is also "Next"
@@ -67,13 +95,23 @@ export function handleConnection(ws: Conn, ip: string) {
     if (m.e !== "text" && m.e !== "voice") return;
     const kind: "text" | "voice" = m.e;
     if (!limits[kind]()) return reply(false, "Slow down a little.");
-    const msg = parsers[kind](m.d);
+
+    // NEW: take replyTo out first, so the existing validators see exactly what they saw before
+    const { replyTo: rt, ...body } = m.d && typeof m.d === "object" ? m.d : ({} as any);
+    const msg = parsers[kind](body);
     if (!msg) return reply(false, "Message rejected.");
     // The recipient comes from server state; clients never name a room.
     const room = getRoom(id);
     const peer = peerOf(id);
     if (!room || !peer) return reply(false, "You are not connected to anyone.");
     if (room.seen.has(msg.id)) return reply(false, "Duplicate message.");
+
+    // NEW: a reply may only point at a message from this room
+    const replyTo =
+      rt && typeof rt.id === "string" && typeof rt.preview === "string" && room.seen.has(rt.id)
+        ? { id: rt.id.slice(0, 64), preview: rt.preview.slice(0, 80), mine: rt.mine === true }
+        : undefined;
+
     room.seen.add(msg.id);
     const key = `${peer}:${msg.id}`;
     const settle = (ok: boolean) => {
@@ -84,7 +122,7 @@ export function handleConnection(ws: Conn, ip: string) {
     };
     const timer = setTimeout(() => settle(false), 10_000);
     pending.set(key, settle);
-    push(peer, kind, { ...msg, at: Date.now() }, msg.id);
+    push(peer, kind, { ...msg, replyTo, at: Date.now() }, msg.id);
   });
 
   ws.on("close", () => {
@@ -92,6 +130,7 @@ export function handleConnection(ws: Conn, ip: string) {
     forget(id);
     endChat(id);
     clients.delete(id);
+    broadcastOnline();
     const left = (perIp.get(ip) ?? 1) - 1;
     if (left > 0) perIp.set(ip, left);
     else perIp.delete(ip);
