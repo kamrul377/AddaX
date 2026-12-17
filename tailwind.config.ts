@@ -1,5 +1,15 @@
 import type { Config } from "tailwindcss";
 export default {
   content: ["./app/**/*.tsx", "./components/**/*.tsx"],
-  theme: { extend: { colors: { night: "#0a0e24", panel: "#141a3a", violet: "#7457f5", blue: "#4da8ff", mist: "#a7aed4" } } },
+  theme: {
+    extend: {
+      colors: {
+        night: "rgb(var(--bg) / <alpha-value>)",
+        panel: "rgb(var(--panel) / <alpha-value>)",
+        violet: "rgb(var(--violet) / <alpha-value>)",
+        blue: "rgb(var(--blue) / <alpha-value>)",
+        mist: "rgb(var(--mist) / <alpha-value>)",
+      },
+    },
+  },
 } satisfies Config;

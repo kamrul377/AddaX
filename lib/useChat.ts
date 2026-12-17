@@ -80,6 +80,7 @@ export function useChat() {
       setStatus("error");
     });
 
+    // Live count of connected users (shown on Landing and in Chat)
     socket.on("online", (count: number) => {
       if (typeof count === "number") setOnline(count);
     });
@@ -107,7 +108,7 @@ export function useChat() {
       setMessages((l) => l.map((x) => (x.id === id && x.mine ? { ...x, seen: true } : x)));
     });
 
-    // NEW: the stranger reacted to a message
+    // The stranger reacted to a message
     socket.on("react", (d: { id: string; emoji: string | null }) => {
       if (!d || typeof d.id !== "string") return;
       setMessages((l) =>
@@ -186,9 +187,10 @@ export function useChat() {
   const exit = useCallback(() => {
     resume.current = false;
     setStatus("idle");
+    setTyping(false);
     clear();
     socketRef.current?.emit("leave");
-    socketRef.current?.disconnect();
+    // Socket stays connected, so the landing page keeps receiving the live online count.
   }, [clear]);
 
   const deliver = useCallback(async (m: Message) => {
@@ -224,7 +226,7 @@ export function useChat() {
 
   const sendTyping = (on: boolean) => void socketRef.current?.emit("typing", on);
 
-  // NEW: react to a message. Passing the same emoji again (or null) removes the reaction.
+  // React to a message. Passing the same emoji again (or null) removes the reaction.
   const react = useCallback((id: string, emoji: string | null) => {
     const prev = messagesRef.current.find((x) => x.id === id)?.reactions?.mine;
     const next = emoji === prev ? undefined : emoji ?? undefined;
