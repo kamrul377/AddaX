@@ -4,7 +4,8 @@ import { createSocket, type ChatSocket } from "./socket";
 import type { Message, Status } from "./types";
 
 // crypto.randomUUID needs HTTPS; getRandomValues also works when testing over a LAN.
-const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+const newId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 const toBase64 = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
@@ -25,7 +26,11 @@ export function useChat() {
   const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const reported = useRef(new Set<string>()); // messages already marked as seen
 
-  const setStatus = (s: Status) => { statusRef.current = s; setStatusState(s); };
+  const setStatus = (s: Status) => {
+    statusRef.current = s;
+    setStatusState(s);
+  };
+
   const clear = useCallback(() => {
     setMessages((list) => {
       list.forEach((m) => m.kind === "voice" && URL.revokeObjectURL(m.url));
@@ -36,28 +41,39 @@ export function useChat() {
   const find = useCallback(() => {
     const socket = socketRef.current;
     void socket?.emit("find").then((r) => {
-      if (!r.ok && socket.connected) { setNotice(r.error ?? "Search failed."); setStatus("error"); }
+      if (!r.ok && socket.connected) {
+        setNotice(r.error ?? "Search failed.");
+        setStatus("error");
+      }
     });
   }, []);
 
   useEffect(() => {
     const socket = createSocket();
     socketRef.current = socket;
+
     socket.on("connect", () => {
       if (statusRef.current === "idle") return;
-      if (resume.current) { setStatus("searching"); find(); }
-      else setStatus("left");
+      if (resume.current) {
+        setStatus("searching");
+        find();
+      } else {
+        setStatus("left");
+      }
     });
+
     socket.on("disconnect", () => {
       if (statusRef.current === "idle") return;
       resume.current = statusRef.current === "searching" || resume.current;
       setStatus("reconnecting");
     });
+
     socket.on("connect_error", () => {
       if (statusRef.current === "idle") return;
       setNotice("Can’t reach the chat server.");
       setStatus("error");
     });
+
     socket.on("matched", () => {
       if (statusRef.current !== "searching") return;
       resume.current = false;
@@ -66,27 +82,46 @@ export function useChat() {
       reported.current.clear();
       setStatus("connected");
     });
-    socket.on("partner_left", () => statusRef.current === "connected" && setStatus("left"));
+
+    socket.on("partner_left", () => {
+      if (statusRef.current === "connected") setStatus("left");
+    });
+
     socket.on("typing", (on) => {
       clearTimeout(typingTimer.current);
       setTyping(on);
       if (on) typingTimer.current = setTimeout(() => setTyping(false), 3000);
     });
-    socket.on("seen", (id) => setMessages((l) => l.map((x) => (x.id === id && x.mine ? { ...x, seen: true } : x))));
+
+    socket.on("seen", (id) => {
+      setMessages((l) => l.map((x) => (x.id === id && x.mine ? { ...x, seen: true } : x)));
+    });
+
     socket.on("text", (m, ack) => {
       ack?.();
       setTyping(false);
-      if (statusRef.current === "connected") setMessages((l) => [...l, { id: m.id, at: m.at, mine: false, kind: "text", text: m.text }]);
+      if (statusRef.current === "connected") {
+        setMessages((l) => [...l, { id: m.id, at: m.at, mine: false, kind: "text", text: m.text }]);
+      }
     });
+
     socket.on("voice", (m, ack) => {
       ack?.();
       if (statusRef.current !== "connected") return;
       const blob = new Blob([Uint8Array.from(atob(m.data), (c) => c.charCodeAt(0))], { type: m.mime });
-      setMessages((l) => [...l, { id: m.id, at: m.at, mine: false, kind: "voice", blob, url: URL.createObjectURL(blob), duration: m.duration }]);
+      setMessages((l) => [
+        ...l,
+        { id: m.id, at: m.at, mine: false, kind: "voice", blob, url: URL.createObjectURL(blob), duration: m.duration },
+      ]);
     });
+
     const offline = () => socket.reset();
     window.addEventListener("offline", offline);
-    return () => { window.removeEventListener("offline", offline); socket.disconnect(); };
+
+    return () => {
+      window.removeEventListener("offline", offline);
+      socket.disconnect();
+    };
   }, [clear, find]);
 
   // Report "seen" only while this tab is actually on screen.
@@ -112,7 +147,10 @@ export function useChat() {
     resume.current = true;
     setStatus("searching");
     if (socket.connected) find();
-    else { socket.disconnect(); socket.connect(); } // "connect" handler runs find
+    else {
+      socket.disconnect();
+      socket.connect(); // "connect" handler runs find
+    }
   }, [clear, find]);
 
   const exit = useCallback(() => {
@@ -126,13 +164,16 @@ export function useChat() {
   const deliver = useCallback(async (m: Message) => {
     const update = (patch: Partial<Message>) =>
       setMessages((l) => l.map((x) => (x.id === m.id ? ({ ...x, ...patch } as Message) : x)));
+
     const socket = socketRef.current;
     update({ delivery: "sending", error: undefined });
+
     try {
       if (!socket?.connected) throw new Error();
-      const payload = m.kind === "text"
-        ? { id: m.id, text: m.text }
-        : { id: m.id, data: await toBase64(m.blob), mime: m.blob.type, duration: m.duration };
+      const payload =
+        m.kind === "text"
+          ? { id: m.id, text: m.text }
+          : { id: m.id, data: await toBase64(m.blob), mime: m.blob.type, duration: m.duration };
       const r = await socket.emit(m.kind, payload);
       update(r.ok ? { delivery: "delivered" } : { delivery: "failed", error: r.error });
     } catch {
@@ -140,8 +181,13 @@ export function useChat() {
     }
   }, []);
 
-  const push = (m: Message) => { setMessages((l) => [...l, m]); void deliver(m); };
+  const push = (m: Message) => {
+    setMessages((l) => [...l, m]);
+    void deliver(m);
+  };
+
   const sendText = (text: string) => push({ id: newId(), mine: true, at: Date.now(), kind: "text", text });
+
   const sendVoice = (blob: Blob, duration: number) =>
     push({ id: newId(), mine: true, at: Date.now(), kind: "voice", blob, url: URL.createObjectURL(blob), duration });
 
