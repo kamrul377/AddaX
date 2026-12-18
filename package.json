@@ -2,7 +2,7 @@
   "name": "strangertalk",
   "private": true,
   "scripts": {
-    "dev": "concurrently -k \"tsx watch dev-ws.ts\" \"next dev\"",
+    "dev": "concurrently -k \"tsx watch --env-file-if-exists=.env dev-ws.ts\" \"next dev\"",
     "build": "next build",
     "start": "next start",
     "test": "tsx test/smoke.ts"
