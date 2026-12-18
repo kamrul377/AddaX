@@ -2,18 +2,70 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: dark; }
-body { @apply bg-night text-white antialiased; font-family: "Inter Variable", system-ui, sans-serif; }
-:focus-visible { @apply outline outline-2 outline-offset-2 outline-blue; }
-.btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 font-medium transition active:scale-95 disabled:opacity-40; }
-.primary { @apply bg-violet hover:brightness-110; }
-.quiet { @apply bg-panel hover:bg-white/10; }
-.orb { @apply block rounded-full mix-blend-screen; }
-.seek-a { animation: seek 1.6s ease-in-out infinite alternate; }
-.seek-b { animation: seek 1.6s ease-in-out infinite alternate-reverse; }
-@keyframes seek { from { transform: translateX(-28px); } to { transform: translateX(28px); } }
-@media (prefers-reduced-motion: reduce) { .seek-a, .seek-b { animation: none; } }
+:root {
+  color-scheme: dark;
+}
 
+:root[data-mode="light"] {
+  color-scheme: light;
+}
+
+body {
+  @apply antialiased;
+  background: rgb(var(--bg));
+  color: rgb(var(--fg));
+  font-family: "Inter Variable", system-ui, sans-serif;
+}
+
+:focus-visible {
+  @apply outline outline-2 outline-offset-2 outline-blue;
+}
+
+.btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 font-medium transition active:scale-95 disabled:opacity-40;
+}
+
+.primary {
+  @apply bg-violet text-white hover:brightness-110;
+}
+
+.quiet {
+  @apply bg-panel hover:opacity-90;
+}
+
+.orb {
+  @apply block rounded-full mix-blend-screen;
+}
+
+:root[data-mode="light"] .orb {
+  @apply mix-blend-multiply opacity-40;
+}
+
+.seek-a {
+  animation: seek 1.6s ease-in-out infinite alternate;
+}
+
+.seek-b {
+  animation: seek 1.6s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes seek {
+  from {
+    transform: translateX(-28px);
+  }
+
+  to {
+    transform: translateX(28px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .seek-a,
+  .seek-b {
+    animation: none;
+  }
+}
 
 /* Colors are RGB channels so Tailwind opacity (bg-panel/60 etc.) keeps working */
 :root,
@@ -71,7 +123,58 @@ body { @apply bg-night text-white antialiased; font-family: "Inter Variable", sy
   --fg: 244 244 245;
 }
 
-body {
-  background: rgb(var(--bg));
-  color: rgb(var(--fg));
+/* Light mode overrides for every theme */
+:root[data-mode="light"][data-theme="midnight"],
+:root[data-mode="light"] {
+  --violet: 109 40 217;
+  --blue: 37 99 235;
+  --panel: 255 255 255;
+  --mist: 71 85 105;
+  --bg: 244 245 250;
+  --fg: 15 23 42;
+}
+
+:root[data-mode="light"][data-theme="ocean"] {
+  --violet: 2 132 199;
+  --blue: 13 148 136;
+  --panel: 255 255 255;
+  --mist: 71 85 105;
+  --bg: 240 249 255;
+  --fg: 12 74 110;
+}
+
+:root[data-mode="light"][data-theme="sunset"] {
+  --violet: 234 88 12;
+  --blue: 219 39 119;
+  --panel: 255 255 255;
+  --mist: 120 83 92;
+  --bg: 255 247 245;
+  --fg: 67 20 7;
+}
+
+:root[data-mode="light"][data-theme="forest"] {
+  --violet: 21 128 61;
+  --blue: 15 118 110;
+  --panel: 255 255 255;
+  --mist: 75 105 88;
+  --bg: 240 253 244;
+  --fg: 20 83 45;
+}
+
+:root[data-mode="light"][data-theme="rose"] {
+  --violet: 225 29 72;
+  --blue: 147 51 234;
+  --panel: 255 255 255;
+  --mist: 115 80 105;
+  --bg: 255 241 246;
+  --fg: 76 5 25;
+}
+
+:root[data-mode="light"][data-theme="graphite"] {
+  --violet: 63 63 70;
+  --blue: 82 82 91;
+  --panel: 255 255 255;
+  --mist: 82 82 91;
+  --bg: 244 244 245;
+  --fg: 24 24 27;
 }

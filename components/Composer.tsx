@@ -3,11 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, Send, Square, Trash2 } from "lucide-react";
 import AudioBubble, { clock } from "./AudioBubble";
 
-type Props = { onText: (t: string) => void; onVoice: (b: Blob, seconds: number) => void; onTyping: (on: boolean) => void };
+type Props = { onText: (t: string) => void; onVoice: (b: Blob, seconds: number) => void; onTyping: (on: boolean) => void; voiceOn: boolean };
 type Clip = { blob: Blob; url: string; duration: number };
 const TYPES = ["audio/mp4;codecs=mp4a.40.2", "audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"];
 
-export default function Composer({ onText, onVoice, onTyping }: Props) {
+export default function Composer({ onText, onVoice, onTyping, voiceOn }: Props) {
   const lastTyping = useRef(0);
   const [text, setText] = useState("");
   const [phase, setPhase] = useState<"idle" | "asking" | "recording" | "ready">("idle");
@@ -29,6 +29,7 @@ export default function Composer({ onText, onVoice, onTyping }: Props) {
     setClip(null);
     setPhase("idle");
   };
+  useEffect(() => { if (!voiceOn) reset(); }, [voiceOn]); // voice turned off: drop any recording
   useEffect(() => () => { if (clip) URL.revokeObjectURL(clip.url); }, [clip]);
   // Leaving the chat unmounts this: free the microphone.
   useEffect(() => () => { session.current++; release(); }, []);
@@ -82,7 +83,7 @@ export default function Composer({ onText, onVoice, onTyping }: Props) {
       {error && <p role="alert" className="mb-2 text-sm text-amber-300">{error}</p>}
       {phase === "idle" ? (
         <div className="flex items-end gap-2">
-          <button onClick={record} className="btn quiet h-11 w-11 shrink-0 !p-0" aria-label="Record voice message"><Mic size={20} /></button>
+          {voiceOn && <button onClick={record} className="btn quiet h-11 w-11 shrink-0 !p-0" aria-label="Record voice message"><Mic size={20} /></button>}
           <textarea
             value={text} rows={1} maxLength={2000} placeholder="Write a message" aria-label="Message"
             onChange={(e) => {

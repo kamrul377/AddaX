@@ -18,6 +18,8 @@ const toBase64 = (blob: Blob) =>
 // The sender's "mine" is the opposite from the receiver's point of view.
 const flip = (r?: ReplyRef): ReplyRef | undefined => (r ? { ...r, mine: !r.mine } : undefined);
 
+export type VoiceState = "off" | "asking" | "incoming" | "on" | "declined";
+
 export function useChat() {
   const socketRef = useRef<ChatSocket | null>(null);
   const statusRef = useRef<Status>("idle");
@@ -29,6 +31,7 @@ export function useChat() {
   const [notice, setNotice] = useState("");
   const [typing, setTyping] = useState(false);
   const [online, setOnline] = useState(0);
+  const [voice, setVoice] = useState<VoiceState>("off");
   const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const reported = useRef(new Set<string>()); // messages already marked as seen
 
@@ -80,6 +83,12 @@ export function useChat() {
       setStatus("error");
     });
 
+    // The server removed this user for breaking the rules (it won't reconnect by itself)
+    socket.on("banned", (reason: string) => {
+      setNotice(reason || "You were removed from the chat.");
+      if (statusRef.current !== "idle") setStatus("error"); // on the landing page, show it when they press Start
+    });
+
     // Live count of connected users (shown on Landing and in Chat)
     socket.on("online", (count: number) => {
       if (typeof count === "number") setOnline(count);
@@ -97,6 +106,16 @@ export function useChat() {
     socket.on("partner_left", () => {
       if (statusRef.current === "connected") setStatus("left");
     });
+
+    // Voice permission changes. "mine" = I'm the one who asked / answered.
+    socket.on("voice_state", (s: { state: string; mine: boolean }) =>
+      setVoice(
+        s.state === "requested" ? (s.mine ? "asking" : "incoming")
+          : s.state === "declined" ? (s.mine ? "off" : "declined")
+            : s.state === "on" ? "on"
+              : "off",
+      ),
+    );
 
     socket.on("typing", (on) => {
       clearTimeout(typingTimer.current);
@@ -146,24 +165,28 @@ export function useChat() {
       ]);
     });
 
-    // NEW: connect as soon as the page loads, so the landing page gets the live online count.
-    // (If createSocket() already auto-connects, delete this line.)
+    // Connect as soon as the page loads, so the landing page gets the live online count.
     if (!socket.connected) socket.connect();
 
-    // NEW: keep-alive. The server closes connections that stay silent for 90s.
+    // Keep-alive. The server closes connections that stay silent for 90s.
     const heartbeat = setInterval(() => {
-      if (socket.connected) void socket.emit("ping").catch(() => {});
+      if (socket.connected) void socket.emit("ping").catch(() => { });
     }, 30_000);
 
     const offline = () => socket.reset();
     window.addEventListener("offline", offline);
 
     return () => {
-      clearInterval(heartbeat); // NEW
+      clearInterval(heartbeat);
       window.removeEventListener("offline", offline);
       socket.disconnect();
     };
   }, [clear, find]);
+
+  // Voice is always off again when the conversation ends or changes.
+  useEffect(() => {
+    if (status !== "connected") setVoice("off");
+  }, [status]);
 
   // Report "seen" only while this tab is actually on screen.
   useEffect(() => {
@@ -236,6 +259,11 @@ export function useChat() {
 
   const sendTyping = (on: boolean) => void socketRef.current?.emit("typing", on);
 
+  // Voice permission: ask, answer (true = accept), or turn it off again.
+  const askVoice = () => void socketRef.current?.emit("voice_request");
+  const answerVoice = (accept: boolean) => void socketRef.current?.emit("voice_answer", accept);
+  const stopVoice = () => void socketRef.current?.emit("voice_stop");
+
   // React to a message. Passing the same emoji again (or null) removes the reaction.
   const react = useCallback((id: string, emoji: string | null) => {
     const prev = messagesRef.current.find((x) => x.id === id)?.reactions?.mine;
@@ -256,7 +284,11 @@ export function useChat() {
     notice,
     typing,
     online,
+    voice,
     sendTyping,
+    askVoice,
+    answerVoice,
+    stopVoice,
     start,
     exit,
     sendText,

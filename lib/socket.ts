@@ -47,8 +47,10 @@ export function createSocket(url?: string) {
       if (e === "ack") { waiting.get(n)?.(d); waiting.delete(n); }
       else fire(e, d, () => raw({ e: "ack", n }));
     };
-    next.onclose = () => {
+    next.onclose = (ev) => {
       drop();
+      // Code 4003 = the server removed this user. Don't keep reconnecting.
+      if (ev.code === 4003) { wanted = false; fire("banned", ev.reason); return; }
       fire(opened ? "disconnect" : "connect_error");
       if (!wanted) return;
       timer = setTimeout(open, delay);
