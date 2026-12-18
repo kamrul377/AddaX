@@ -19,8 +19,16 @@ const LABEL = {
 };
 
 // Tap one to send it straight away
-const QUICK_REPLIES = ["Hi 👋", "Hello!", "What's up?", "Kemon acho?", "Tumi ki korcho?", "Where are you from?"];
-
+const QUICK_REPLIES = [
+  "Hi 👋",
+  "Hello!",
+  "Tui ken aso?",
+  "Mamu ki hobor?",
+  "Tui honde?",
+  "Tui hothtun aishshu?",
+  "Ai gom asi",
+  "Where are you from?",
+];
 // Must match the list on the server (server/chat.ts)
 const REACTIONS = ["❤️", "😂", "👍", "😮", "😢", "🔥"];
 
