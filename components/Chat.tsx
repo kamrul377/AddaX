@@ -875,9 +875,9 @@ export default function Chat({
     if (!muted) chatSound.reply();
   };
 
-  const handleTyping = () => {
-    if (!muted) chatSound.typing();
-    sendTyping();
+  const handleTyping = (isTyping: boolean) => {
+    if (!muted && isTyping) chatSound.typing();
+    sendTyping(isTyping);
   };
 
   const jumpTo = (id: string) => {
