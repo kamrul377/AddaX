@@ -464,7 +464,6 @@ export default function Chat({
                 <button
                   type="button"
                   onClick={start}
-                  disabled={status === "searching" || status === "reconnecting"}
                   className="btn primary !px-4 !py-2 text-xs sm:text-sm"
                 >
                   <SkipForward size={15} />
