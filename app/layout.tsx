@@ -204,13 +204,6 @@
 
 
 
-
-
-
-
-
-
-
 import type { Metadata, Viewport } from "next";
 import "@fontsource/titillium-web/400.css";
 import "@fontsource/titillium-web/600.css";
