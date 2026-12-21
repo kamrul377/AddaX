@@ -8,25 +8,26 @@
     "test": "tsx test/smoke.ts"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^5.1.0",
+    "@fontsource/hind-siliguri": "^5.3.1",
+    "@fontsource/titillium-web": "^5.3.1",
+    "@vercel/functions": "^3.10.0",
     "lucide-react": "^0.468.0",
     "next": "^15.5.7",
     "react": "^19.1.2",
-    "react-dom": "^19.1.2",
-    "@vercel/functions": "^3.10.0"
+    "react-dom": "^19.1.2"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/ws": "^8.5.13",
     "autoprefixer": "^10.4.20",
+    "concurrently": "^9.1.0",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
-    "typescript": "^5.7.2",
     "tsx": "^4.19.2",
-    "ws": "^8.18.0",
-    "@types/ws": "^8.5.13",
-    "concurrently": "^9.1.0"
+    "typescript": "^5.7.2",
+    "ws": "^8.18.0"
   },
   "type": "module",
   "engines": {

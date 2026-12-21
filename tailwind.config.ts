@@ -10,6 +10,9 @@ export default {
         blue: "rgb(var(--blue) / <alpha-value>)",
         mist: "rgb(var(--mist) / <alpha-value>)",
       },
+      fontFamily: {
+  sans: ['"Titillium Web"', '"Hind Siliguri"', "system-ui", "sans-serif"],
+},
     },
   },
 } satisfies Config;
